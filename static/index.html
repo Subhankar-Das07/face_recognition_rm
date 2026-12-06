@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition, Anti-Spoofing &amp; Vector RAG</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-badge">DL</div>
+            <div>
+                <h1>Face Detection, Tracking, Anti-Spoofing &amp; Vector RAG</h1>
+                <p class="subtitle">SCRFD · ByteTrack · MiniFASNetV2 · eDifFIQA-T · ArcFace/AdaFace · FAISS IndexFlatIP</p>
+            </div>
+        </div>
+        <div class="status-pills">
+            <span class="pill" id="pill-engine"><span class="dot" id="engine-dot"></span><span id="engine-text">Connecting...</span></span>
+            <span class="pill" id="pill-backbone">arcface_r50</span>
+            <span class="pill" id="pill-gallery">0 Identities</span>
+            <span class="pill" id="pill-vectors">0 Vectors</span>
+            <span class="pill hidden" id="pill-latency">— ms</span>
+        </div>
+    </header>
+
+    <main class="layout">
+        <!-- Left Sidebar: Input Sources & Pipeline Controls -->
+        <aside class="panel sidebar">
+            <section class="card">
+                <h2 class="card-title">Mode / Input Source</h2>
+                <div class="tabs tabs-5">
+                    <button class="tab active" data-tab="webcam" type="button">Webcam</button>
+                    <button class="tab" data-tab="server-cam" type="button">Cam</button>
+                    <button class="tab" data-tab="video" type="button">Video</button>
+                    <button class="tab" data-tab="image" type="button">Image</button>
+                    <button class="tab" data-tab="research" type="button">Research</button>
+                </div>
+
+                <!-- Tab 1: Browser Webcam -->
+                <div class="tab-body active" id="tab-webcam">
+                    <p class="hint">Streams directly from your browser camera via WebSocket.</p>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" id="btn-webcam-start" type="button">Start Webcam</button>
+                        <button class="btn btn-danger hidden" id="btn-webcam-stop" type="button">Stop</button>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Server-Connected Camera -->
+                <div class="tab-body" id="tab-server-cam">
+                    <div class="row-between">
+                        <label class="label" for="server-cam-select">Server Camera / Stream</label>
+                        <button class="btn-link" id="btn-refresh-cams" type="button">Scan</button>
+                    </div>
+                    <select class="input" id="server-cam-select">
+                        <option value="0">Camera 0 (/dev/video0)</option>
+                    </select>
+                    <input class="input" id="server-cam-custom" type="text" placeholder="Or index / stream URL (e.g. 0 or rtsp://...)">
+                    <div class="btn-row">
+                        <button class="btn btn-primary" id="btn-server-start" type="button">Connect &amp; Start</button>
+                        <button class="btn btn-danger hidden" id="btn-server-stop" type="button">Stop</button>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Video File Upload -->
+                <div class="tab-body" id="tab-video">
+                    <p class="hint">Sequential frame decoding (zero dropped frames) for deterministic tracking.</p>
+                    <label class="dropzone" id="video-dropzone">
+                        <input type="file" id="video-file-input" accept=".mp4,.avi,.mov,.mkv,.webm,video/*" hidden>
+                        <span id="video-file-label">Choose video file...</span>
+                    </label>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" id="btn-video-start" type="button" disabled>Analyze Video</button>
+                        <button class="btn btn-danger hidden" id="btn-video-stop" type="button">Stop</button>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Single Image + Vector RAG Retrieval -->
+                <div class="tab-body" id="tab-image">
+                    <p class="hint">Inspect SCRFD landmarks, liveness, FIQA score, and FAISS Top-K matches.</p>
+                    <label class="dropzone">
+                        <input type="file" id="image-file-input" accept="image/*" hidden>
+                        <span id="image-file-label">Choose photo...</span>
+                    </label>
+                    <button class="btn btn-primary" id="btn-image-analyze" type="button" disabled>Detect &amp; Query RAG</button>
+                </div>
+
+                <!-- Tab 5: Research & Metrics -->
+                <div class="tab-body" id="tab-research">
+                    <p class="hint">View reproducible ablation metrics, ROC/EDC curves, t-SNE clusters, and per-stage latency.</p>
+                    <button class="btn btn-primary" id="btn-research-reload" type="button">Load Latest Results</button>
+                    <button class="btn btn-secondary" id="btn-research-refresh" type="button">Refresh Latency &amp; Geometry</button>
+                    <span class="hint" id="research-status-text"></span>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">Pipeline Controls</h2>
+
+                <div class="slider-group">
+                    <label class="label" for="cfg-backbone">Recognition Backbone</label>
+                    <select class="input" id="cfg-backbone">
+                        <option value="arcface_r50">ArcFace ResNet-50 (buffalo_l)</option>
+                    </select>
+                </div>
+
+                <label class="toggle-row">
+                    <span>Anti-Spoof Liveness (MiniFASNetV2)</span>
+                    <input type="checkbox" id="cfg-liveness" checked>
+                </label>
+                <label class="toggle-row">
+                    <span>Auto-enroll new live faces</span>
+                    <input type="checkbox" id="cfg-auto-enroll">
+                </label>
+                <label class="toggle-row">
+                    <span>Show 5-pt landmarks</span>
+                    <input type="checkbox" id="cfg-landmarks" checked>
+                </label>
+                <label class="toggle-row">
+                    <span>Show ByteTrack IDs</span>
+                    <input type="checkbox" id="cfg-track-id" checked>
+                </label>
+
+                <div class="slider-group">
+                    <div class="row-between">
+                        <label class="label" for="cfg-sim-thresh">RAG Similarity Threshold</label>
+                        <span class="mono" id="val-sim-thresh">0.40</span>
+                    </div>
+                    <input type="range" id="cfg-sim-thresh" min="0.25" max="0.75" step="0.01" value="0.40">
+                </div>
+
+                <div class="slider-group">
+                    <div class="row-between">
+                        <label class="label" for="cfg-det-thresh">SCRFD Confidence</label>
+                        <span class="mono" id="val-det-thresh">0.48</span>
+                    </div>
+                    <input type="range" id="cfg-det-thresh" min="0.25" max="0.85" step="0.01" value="0.48">
+                </div>
+            </section>
+        </aside>
+
+        <!-- Center Stage: Live Feed OR Research Dashboard -->
+        <section class="stage">
+            <div class="card stage-card" id="live-stage-card">
+                <div class="stage-header">
+                    <h2 class="card-title" id="stage-title">Live Detection Feed</h2>
+                    <div class="legend">
+                        <span class="leg"><i class="sw sw-green"></i>Recognised</span>
+                        <span class="leg"><i class="sw sw-blue"></i>Scanning</span>
+                        <span class="leg"><i class="sw sw-orange"></i>Unknown</span>
+                        <span class="leg"><i class="sw sw-red"></i>Spoof</span>
+                        <span class="leg"><i class="sw sw-gray"></i>Low Quality</span>
+                    </div>
+                </div>
+
+                <div class="viewport" id="viewport">
+                    <div class="placeholder" id="viewport-placeholder">
+                        <p>Select <strong>Webcam</strong>, <strong>Cam</strong>, <strong>Video</strong>, <strong>Image</strong>, or <strong>Research</strong>.</p>
+                    </div>
+                    <video id="webcam-video" autoplay playsinline muted class="hidden"></video>
+                    <canvas id="webcam-overlay" class="hidden"></canvas>
+                    <img id="stream-img" class="hidden" alt="Detection Stream">
+                </div>
+
+                <div class="live-strip" id="live-strip">
+                    <div class="row-between">
+                        <h3 class="sub-title">Detected Faces &amp; Telemetry</h3>
+                        <span class="mono muted" id="live-count">0 active</span>
+                    </div>
+                    <div class="events-list" id="events-list">
+                        <p class="hint">Recognised faces, LIVE/SPOOF status, quality scores, and Vector RAG matches appear here.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Research & Metrics View (shown when Research tab is active) -->
+            <div class="card stage-card hidden" id="research-stage-card">
+                <div class="stage-header">
+                    <h2 class="card-title">Deep Learning Research &amp; Ablation Results</h2>
+                    <span class="mono muted" id="research-meta">—</span>
+                </div>
+                <div id="research-content">
+                    <p class="hint">Click "Load Latest Results" or run <code>python -m research.run_experiments --download-sample --quick</code>.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Sidebar: Multi-Sample FAISS Vector RAG Gallery -->
+        <aside class="panel gallery-panel">
+            <section class="card">
+                <h2 class="card-title">Enroll Face to RAG Store</h2>
+                <input class="input" id="enroll-name" type="text" placeholder="Full Name (e.g. Subhankar Das)">
+                <input class="input" id="enroll-role" type="text" placeholder="Role / Tag (optional, e.g. CSE Final Yr)">
+                <label class="dropzone small">
+                    <input type="file" id="enroll-file" accept="image/*" hidden>
+                    <span id="enroll-file-label">Upload face photo...</span>
+                </label>
+                <div class="btn-row">
+                    <button class="btn btn-primary" id="btn-enroll-photo" type="button" disabled>Enroll Photo</button>
+                    <button class="btn btn-secondary" id="btn-enroll-snapshot" type="button" disabled>Snapshot Live</button>
+                </div>
+                <div class="feedback hidden" id="enroll-feedback"></div>
+            </section>
+
+            <section class="card gallery-card">
+                <div class="row-between">
+                    <div class="tabs compact">
+                        <button class="tab active" id="gal-tab-known" data-gal="known" type="button">Gallery (<span id="count-known">0</span>)</button>
+                        <button class="tab" id="gal-tab-pending" data-gal="pending" type="button">Unknowns (<span id="count-pending">0</span>)</button>
+                    </div>
+                    <button class="btn-link" id="btn-refresh-gallery" type="button">Refresh</button>
+                </div>
+
+                <input type="file" id="add-sample-input" accept="image/*" hidden>
+                <div class="gallery-list" id="gallery-list"></div>
+                <div class="gallery-list hidden" id="pending-list"></div>
+            </section>
+        </aside>
+    </main>
+
+    <!-- Rename Modal -->
+    <div class="modal hidden" id="rename-modal">
+        <div class="modal-box">
+            <h3>Edit Identity</h3>
+            <p class="hint" id="rename-pid-text"></p>
+            <input class="input" id="rename-label-input" type="text" placeholder="Name">
+            <input class="input" id="rename-role-input" type="text" placeholder="Role / Tag (optional)">
+            <div class="btn-row">
+                <button class="btn btn-primary" id="btn-rename-save" type="button">Save</button>
+                <button class="btn btn-secondary" id="btn-rename-cancel" type="button">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

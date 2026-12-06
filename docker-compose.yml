@@ -1,0 +1,25 @@
+services:
+  face-recognition:
+    build: .
+    container_name: face-recognition-rag
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - FACE_DATA_DIR=/app/data
+      - FACE_MODELS_DIR=/app/models
+      - FACE_MODEL_PACK=buffalo_l
+      - FACE_DET_SIZE=640
+      - FACE_RECOGNITION_BACKBONE=arcface_r50
+      - FACE_ENABLE_LIVENESS=true
+      - FACE_ENABLE_NEURAL_FIQA=true
+      - FACE_DET_THRESHOLD=0.48
+      - FACE_SIMILARITY_THRESHOLD=0.40
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./research/results:/app/research/results
+    # Uncomment below to expose a USB camera connected to the Linux host:
+    # devices:
+    #   - /dev/video0:/dev/video0
+    restart: unless-stopped
