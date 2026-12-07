@@ -118,3 +118,20 @@ All figures referenced below are stored at **300 DPI (Times New Roman)** inside 
   - **Future Work — Detection & Tracking Benchmarks:** Add quantitative MOTA/IDF1/IDSW evaluation on real multi-person surveillance clips (ChokePoint / COX) and compare SCRFD against YuNet / YOLOv8-Face.
   - **Future Work — PAD & Large-Scale Indexing:** Evaluate `MiniFASNetV2` on CelebA-Spoof / OULU-NPU (`APCER/BPCER/ACER`) and benchmark `FAISS IndexIVFFlat`/`HNSW` beyond `50,000` identities.
 - **Visual Asset:** Summary impact table or mini side-by-side highlight of `fig_exp2_fiqa_edc.png` & `fig_exp5_latency_amortization.png`.
+
+---
+
+## Appendix — Bonus Diagnostic Plots (`ppt_handoff/extra_plots/`)
+
+In addition to the 9 primary 300 DPI IEEE figures in `ppt_handoff/figures/`, `ppt_handoff/extra_plots/` contains **7 supplementary plots** produced directly by `research/run_experiments.py` (`40` LFW identities, `599` aligned faces) for backup or viva Q&A slides:
+
+| Bonus Plot (`ppt_handoff/extra_plots/`) | What It Shows | Suggested Backup Slide Use |
+|---|---|---|
+| `exp1_score_distributions.png` | Genuine vs. Impostor cosine similarity histograms with EER threshold lines for `arcface_r50`, `arcface_mobile`, and `adaface_ir50` | Viva Q&A on why `τ = 0.40` achieves `0.0000` FAR across `21,801` impostor pairs. |
+| `exp1_roc_curves.png` | Clean-condition ROC curves comparing all 3 backbones | Supporting clean verification accuracy (`AUC = 0.9992–0.9997`). |
+| `exp1_degradation_rank1.png` | Single-split Fold-0 grouped Rank-1 bar chart across all 6 degradations | Cross-check alongside 3-fold `fig_exp1_backbones.png`. |
+| `exp2_fiqa_edc.png` | Built-in 4-signal EDC curve (`random`, `laplacian_blur`, `embedding_l2_norm`, `ediffiqa_t`) | Baseline EDC before adding `composite_fiqa`. |
+| `exp3_rag_consensus.png` | Built-in Rank-1 & Time-to-Lock/FAR bar chart | Companion to `fig_exp3_rag_consensus.png` showing Rank-1 parity (`99.75%–99.82%`). |
+| `exp5_latency_breakdown.png` | Per-stage horizontal latency chart with `4.21 FPS` steady tracked callout | Quick backup reference for stage-level profiling. |
+| `exp5_tsne_clusters.png` | Built-in t-SNE projection labeled with sample identities | Supplementary qualitative cluster check. |
+
